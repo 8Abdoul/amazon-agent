@@ -1,12 +1,12 @@
-# phase2_scientist/visualizations.py
+# phase2_scientist/visualisation.py
 from __future__ import annotations
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 import os
-from eda import load_data
+from eda import load_data, DATA_DIR
 
-os.makedirs("../data/plots", exist_ok=True)
+PLOTS_DIR = os.path.join(DATA_DIR, "plots")
 sns.set_theme(style="whitegrid")
 
 def plot_price_distribution(df: pd.DataFrame) -> None:
@@ -16,7 +16,7 @@ def plot_price_distribution(df: pd.DataFrame) -> None:
     plt.xlabel("Prix ($)")
     plt.ylabel("Frequence")
     plt.tight_layout()
-    plt.savefig("../data/plots/price_distribution.png", dpi=150)
+    plt.savefig(os.path.join(PLOTS_DIR, "price_distribution.png"), dpi=150)
     plt.close()
     print("[OK] price_distribution.png")
 
@@ -27,7 +27,7 @@ def plot_boxplot_category(df: pd.DataFrame) -> None:
     plt.xticks(rotation=45, ha="right")
     plt.title("Distribution des prix par categorie")
     plt.tight_layout()
-    plt.savefig("../data/plots/boxplot_category.png", dpi=150)
+    plt.savefig(os.path.join(PLOTS_DIR, "boxplot_category.png"), dpi=150)
     plt.close()
     print("[OK] boxplot_category.png")
 
@@ -41,7 +41,7 @@ def plot_scatter_price_rating(df: pd.DataFrame) -> None:
     plt.ylabel("Note")
     plt.legend(bbox_to_anchor=(1.05, 1), loc="upper left", fontsize=8)
     plt.tight_layout()
-    plt.savefig("../data/plots/scatter_price_rating.png", dpi=150)
+    plt.savefig(os.path.join(PLOTS_DIR, "scatter_price_rating.png"), dpi=150)
     plt.close()
     print("[OK] scatter_price_rating.png")
 
@@ -53,12 +53,13 @@ def plot_avg_price_category(df: pd.DataFrame) -> None:
     plt.title("Prix moyen par categorie")
     plt.ylabel("Prix moyen ($)")
     plt.tight_layout()
-    plt.savefig("../data/plots/avg_price_category.png", dpi=150)
+    plt.savefig(os.path.join(PLOTS_DIR, "avg_price_category.png"), dpi=150)
     plt.close()
     print("[OK] avg_price_category.png")
 
 if __name__ == "__main__":
-    df = load_data("../data/amazon_no_outliers.csv")
+    os.makedirs(PLOTS_DIR, exist_ok=True)
+    df = load_data(os.path.join(DATA_DIR, "amazon_no_outliers.csv"))
     print("=== GENERATION DES GRAPHIQUES ===")
     plot_price_distribution(df)
     plot_boxplot_category(df)

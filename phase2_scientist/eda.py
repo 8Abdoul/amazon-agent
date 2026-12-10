@@ -1,9 +1,11 @@
 # phase2_scientist/eda.py
 from __future__ import annotations
+import os
 import pandas as pd
-import numpy as np
 
-def load_data(path: str = "../data/amazon_clean.csv") -> pd.DataFrame:
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+
+def load_data(path: str = os.path.join(DATA_DIR, "amazon_clean.csv")) -> pd.DataFrame:
     return pd.read_csv(path)
 
 def overview(df: pd.DataFrame) -> None:

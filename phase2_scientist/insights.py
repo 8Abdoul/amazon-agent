@@ -1,15 +1,16 @@
 # phase2_scientist/insights.py
 from __future__ import annotations
+import os
 import pandas as pd
-import numpy as np
-from eda import load_data
+from eda import load_data, DATA_DIR
 
 def best_value(df: pd.DataFrame, top: int = 5) -> None:
-    """Top produits par rapport qualite/prix (note/prix)."""
+    """Top produits par rapport qualite/prix (note / prix relatif a la mediane de la categorie)."""
     print("=== MEILLEUR RAPPORT QUALITE/PRIX ===")
     df = df.dropna(subset=["rating", "price"])
-    df = df[df["price"] > 0]
-    df["score"] = df["rating"] / df["price"] * 100
+    df = df[df["price"] > 0].copy()
+    median = df.groupby("category")["price"].transform("median")
+    df["score"] = (df["rating"] / (df["price"] / median)).round(4)
     top_df = df.nlargest(top, "score")[["title", "category", "price", "rating", "score"]]
     print(top_df.to_string(index=False))
 
@@ -42,7 +43,7 @@ def top_by_category(df: pd.DataFrame) -> None:
     print(top.to_string(index=False))
 
 if __name__ == "__main__":
-    df = load_data("../data/amazon_no_outliers.csv")
+    df = load_data(os.path.join(DATA_DIR, "amazon_no_outliers.csv"))
     best_value(df)
     price_per_category(df)
     correlation(df)
