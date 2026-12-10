@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-data-150458?logo=pandas&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
-![Groq](https://img.shields.io/badge/LLM-Llama%203.3%2070B%20(Groq)-F55036)
+![Groq](https://img.shields.io/badge/LLM-GPT--OSS%20120B%20(Groq)-F55036)
 
 Un projet de bout en bout en trois phases, qui reprend les rôles d'une équipe data :
 
@@ -53,7 +53,7 @@ flowchart TD
     subgraph P3["Phase 3 · Agent IA"]
         NO --> TOOLS[tools.py<br/>8 outils pandas]
         AGENT[agent.py<br/>prompt · schéma · boucle d'outils] <--> TOOLS
-        AGENT <-->|function calling| LLM[("Groq<br/>Llama 3.3 70B")]
+        AGENT <-->|function calling| LLM[("Groq<br/>GPT-OSS 120B")]
         UI1[streamlit_app.py · web] --> AGENT
         UI2[app.py · terminal] --> AGENT
     end
@@ -65,7 +65,7 @@ flowchart TD
 sequenceDiagram
     actor U as Utilisateur
     participant A as agent.py
-    participant L as Llama 3.3 (Groq)
+    participant L as GPT-OSS 120B (Groq)
     participant T as tools.py
     U->>A: « meilleur rapport qualité/prix en headphones ? »
     A->>L: historique + schéma des outils
@@ -109,6 +109,7 @@ Crée un fichier `.env` à la racine. Il est ignoré par git et ne doit jamais �
 ```
 RAPIDAPI_KEY=ta_cle_rapidapi   # phase 1 uniquement
 GROQ_API_KEY=ta_cle_groq       # phase 3
+# GROQ_MODEL=openai/gpt-oss-120b  # optionnel
 ```
 
 ### 3. Lancer le pipeline puis l'agent
@@ -137,6 +138,25 @@ streamlit run phase3_agent/streamlit_app.py # 🎉 ouvre le chat dans le navigat
 
 ---
 
+## 📱 Utiliser l'agent depuis un téléphone
+
+**Sur le même réseau Wi-Fi que le PC.** Lance `streamlit run phase3_agent/streamlit_app.py`, puis ouvre sur le téléphone la *Network URL* affichée, par exemple `http://192.168.x.x:8501`.
+
+**Depuis n'importe où, avec Streamlit Community Cloud (gratuit).**
+
+1. Va sur [share.streamlit.io](https://share.streamlit.io) et connecte-toi avec GitHub.
+2. Clique sur **Create app**, puis choisis le dépôt `amazon-agent`, la branche `main` et le fichier `phase3_agent/streamlit_app.py`.
+3. Dans **Advanced settings**, choisis Python 3.12 et colle les secrets :
+   ```toml
+   GROQ_API_KEY = "ta_cle_groq"
+   APP_PASSWORD = "un_mot_de_passe"
+   ```
+4. Clique sur **Deploy**. Tu obtiens une URL publique `https://….streamlit.app`, utilisable sur téléphone.
+
+`APP_PASSWORD` affiche un écran de connexion, pour que des inconnus ne consomment pas ta clé Groq. Sans cette variable, l'application est ouverte à tous, ce qui convient en local. Le dataset `data/amazon_no_outliers.csv` est versionné pour que l'application en ligne fonctionne sans relancer la collecte.
+
+---
+
 ## 📁 Structure
 
 ```
@@ -156,7 +176,7 @@ amazon-agent/
 │   ├── streamlit_app.py  # interface web
 │   ├── app.py            # interface terminal
 │   └── test_agent.py     # tests hors ligne
-├── data/                 # généré, non versionné
+├── data/                 # généré (seul amazon_no_outliers.csv est versionné)
 └── requirements.txt
 ```
 
@@ -164,7 +184,7 @@ amazon-agent/
 
 ## 🧠 Choix techniques
 
-- **Groq + Llama 3.3 70B** : inférence très rapide et *function calling* natif, adapté à un agent interactif.
+- **Groq + GPT-OSS 120B** : inférence très rapide et *function calling* natif, adapté à un agent interactif. Le modèle se change avec la variable `GROQ_MODEL`, car Groq retire régulièrement des modèles.
 - **Outils déterministes** : les chiffres viennent de pandas, pas du modèle. Le LLM choisit l'outil et rédige la réponse, il ne calcule pas lui-même.
 - **Résultats structurés** : chaque outil renvoie un JSON `{"ok": ..., ...}`. Une erreur, comme une catégorie inconnue, est renvoyée au modèle, qui peut alors corriger son appel.
 - **Historique borné** aux 10 dernières questions, sans jamais couper un échange d'outils, pour rester dans la fenêtre de contexte.

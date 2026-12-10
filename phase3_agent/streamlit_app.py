@@ -1,4 +1,5 @@
 # phase3_agent/streamlit_app.py
+import hmac
 import os
 import sys
 import streamlit as st
@@ -6,11 +7,23 @@ from dotenv import load_dotenv
 from groq import Groq
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+load_dotenv()  # avant agent : MODEL lit GROQ_MODEL a l'import
 import tools
 from agent import MODEL, run_agent, system_prompt
 
-load_dotenv()
 st.set_page_config(page_title="Agent Amazon IA", page_icon="🛒", layout="wide")
+
+# En ligne, APP_PASSWORD empeche des inconnus de consommer la cle Groq
+app_password = os.getenv("APP_PASSWORD")
+if app_password and not st.session_state.get("auth"):
+    st.title("Agent Amazon IA")
+    pwd = st.text_input("Mot de passe", type="password")
+    if pwd and hmac.compare_digest(pwd, app_password):
+        st.session_state.auth = True
+        st.rerun()
+    if pwd:
+        st.error("Mot de passe incorrect")
+    st.stop()
 
 # Le dataset vit dans le module tools : charge une fois par processus, en lecture seule
 if tools._STATE["df"] is None:

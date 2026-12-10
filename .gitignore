@@ -1,4 +1,7 @@
 .env
+.streamlit/secrets.toml
 __pycache__/
-data/
+# Donnees generees, sauf le dataset final utilise par l agent deploye
+data/*
+!data/amazon_no_outliers.csv
 *.png
