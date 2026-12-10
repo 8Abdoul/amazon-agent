@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+
 API_KEY = os.getenv("RAPIDAPI_KEY")
 BASE_URL = "https://real-time-amazon-data.p.rapidapi.com"
 HEADERS = {
@@ -26,7 +28,7 @@ def search_products(keyword: str, page: int = 1, country: str = "US") -> list[di
     url = f"{BASE_URL}/search"
     params = {"query": keyword, "page": str(page), "country": country}
 
-    response = requests.get(url, headers=HEADERS, params=params)
+    response = requests.get(url, headers=HEADERS, params=params, timeout=30)
     response.raise_for_status()
     data = response.json()
 
@@ -44,9 +46,11 @@ def search_products(keyword: str, page: int = 1, country: str = "US") -> list[di
 def fetch_and_save(
     keywords: list[str] = KEYWORDS,
     pages: int = 2,
-    out_path: str = "../data/amazon_raw.csv"
+    out_path: str = os.path.join(DATA_DIR, "amazon_raw.csv")
 ) -> pd.DataFrame:
     """Recupere les produits pour plusieurs categories et pages."""
+    if not API_KEY:
+        raise RuntimeError("RAPIDAPI_KEY manquante dans .env")
     all_products = []
     total = len(keywords) * pages
 
