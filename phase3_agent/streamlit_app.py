@@ -47,6 +47,9 @@ with st.sidebar:
     st.metric("Produits", n_rows)
     st.metric("Categories", len(cats))
     st.metric("Modele", MODEL)
+    if st.button("Nouvelle conversation"):
+        st.session_state.pop("messages", None)
+        st.session_state.pop("chat_display", None)
     st.markdown("---")
     st.markdown("**Categories disponibles :**")
     st.markdown("\n".join(f"- {c}" for c in cats))

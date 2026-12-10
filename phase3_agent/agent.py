@@ -9,7 +9,7 @@ import tools
 # Groq retire regulierement des modeles : surchargeable via GROQ_MODEL (.env ou secrets)
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 MAX_TOOL_ROUNDS = 5     # tours d'outils max par question
-MAX_USER_TURNS = 10     # questions gardees dans l'historique envoye au modele
+MAX_USER_TURNS = 6      # questions gardees : le palier gratuit Groq limite ~8000 tokens/minute
 
 def system_prompt() -> str:
     df = tools._STATE["df"]
@@ -29,8 +29,9 @@ Les prix sont en dollars US ($), jamais en euros.
 Tu ne fournis jamais de code ni de chemin de fichier. Reponses courtes, claires et operationnelles.
 """
 
-_CAT = {"type": "string", "description": "Categorie de produit (optionnel)"}
-_N = {"type": "integer", "description": "Nombre de produits (defaut 5)"}
+# parametres optionnels : null accepte, sinon Groq rejette l'appel quand le modele envoie null
+_CAT = {"type": ["string", "null"], "description": "Categorie de produit (optionnel)"}
+_N = {"type": ["integer", "null"], "description": "Nombre de produits (defaut 5)"}
 
 def _tool(name: str, description: str, properties: dict | None = None) -> dict:
     return {"type": "function", "function": {
@@ -41,12 +42,12 @@ TOOL_SCHEMA = [
     _tool("dataset_overview", "Vue globale du dataset Amazon"),
     _tool("price_stats", "Statistiques de prix globales ou par categorie", {"category": _CAT}),
     _tool("top_products", "Top N produits par note ou par prix (les plus chers avec by=price)",
-          {"category": _CAT, "n": _N, "by": {"type": "string", "enum": ["rating", "price"]}}),
+          {"category": _CAT, "n": _N, "by": {"type": ["string", "null"], "enum": ["rating", "price", None]}}),
     _tool("best_value_products", "Meilleur rapport qualite/prix, value for money, bon plan. "
           "Score = note / prix relatif a la mediane de la categorie.", {"category": _CAT, "n": _N}),
     _tool("cheapest_products", "Produits les moins chers globalement ou par categorie", {"category": _CAT, "n": _N}),
     _tool("detect_outliers", "Detecte les outliers de prix via IQR",
-          {"category": _CAT, "factor": {"type": "number", "description": "Facteur IQR (defaut 1.5)"}}),
+          {"category": _CAT, "factor": {"type": ["number", "null"], "description": "Facteur IQR (defaut 1.5)"}}),
     _tool("plot_histogram", "Histogramme / graphique / visualisation des prix, global ou par categorie",
           {"category": _CAT}),
     _tool("category_summary", "Resume par categorie : nombre produits, prix moyen, note moyenne"),
@@ -63,11 +64,15 @@ def call_tool(name: str, args: dict) -> dict:
         return {"ok": False, "error": str(e)}
 
 def trim_history(messages: list[dict]) -> list[dict]:
-    """Garde le prompt systeme + les MAX_USER_TURNS dernieres questions (sans couper un echange d'outils)."""
+    """Garde le prompt systeme + les MAX_USER_TURNS dernieres questions (sans couper un echange d'outils).
+    Les resultats d'outils des questions precedentes sont resumes : la reponse de l'agent les contient deja."""
     user_idx = [i for i, m in enumerate(messages) if m["role"] == "user"]
-    if len(user_idx) <= MAX_USER_TURNS:
-        return messages
-    return messages[:1] + messages[user_idx[-MAX_USER_TURNS]:]
+    if len(user_idx) > MAX_USER_TURNS:
+        messages = messages[:1] + messages[user_idx[-MAX_USER_TURNS]:]
+    last_user = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=0)
+    return [{**m, "content": '{"ok": true, "note": "resultat deja exploite"}'}
+            if m["role"] == "tool" and i < last_user else m
+            for i, m in enumerate(messages)]
 
 def run_agent(client, messages: list[dict]) -> tuple[str, list[str]]:
     """Fait tourner le modele et les outils jusqu'a une reponse texte.
@@ -102,6 +107,10 @@ def run_agent(client, messages: list[dict]) -> tuple[str, list[str]]:
                                  "content": json.dumps(result, ensure_ascii=False, default=str)})
         answer = "Je n'ai pas pu conclure apres plusieurs appels d'outils. Reformule ta question."
     except Exception as e:  # reseau, cle API, rate limit...
-        answer = f"Erreur lors de l'appel au modele : {e}"
+        if getattr(e, "status_code", None) in (413, 429):
+            answer = ("Limite du forfait gratuit Groq atteinte. Attends une minute, "
+                      "ou demarre une nouvelle conversation.")
+        else:
+            answer = f"Erreur lors de l'appel au modele : {e}"
     messages.append({"role": "assistant", "content": answer})
     return answer, images

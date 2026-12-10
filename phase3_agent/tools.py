@@ -33,6 +33,8 @@ def _filter(category: str | None) -> tuple[pd.DataFrame | None, dict | None]:
     df = _STATE["df"]
     if df is None:
         return None, {"ok": False, "error": "Dataset non charge."}
+    # titres Amazon tres longs : tronques pour limiter les tokens envoyes au modele
+    df = df.assign(title=df["title"].str.slice(0, 80))
     if category:
         df = df[df["category"].str.lower() == category.lower()]
         if df.empty:
@@ -94,7 +96,7 @@ def detect_outliers(category: str = None, factor: float = 1.5) -> dict:
         "low_fence": round(low, 2),
         "high_fence": round(high, 2),
         "outliers_count": int(len(outliers)),
-        "outliers": outliers[["title", "category", "price"]].head(20).to_dict(orient="records")
+        "outliers": outliers[["title", "category", "price"]].head(10).to_dict(orient="records")
     }
 
 def value_score(df: pd.DataFrame) -> pd.Series:

@@ -45,8 +45,23 @@ def test_trim_history_keeps_system_and_recent_turns():
         msgs += [{"role": "user", "content": str(i)}, {"role": "assistant", "content": "r"}]
     trimmed = agent.trim_history(msgs)
     assert trimmed[0]["role"] == "system"
-    assert trimmed[1] == {"role": "user", "content": "5"}
+    assert trimmed[1] == {"role": "user", "content": str(15 - agent.MAX_USER_TURNS)}
     assert sum(m["role"] == "user" for m in trimmed) == agent.MAX_USER_TURNS
+
+def test_trim_history_summarizes_old_tool_results():
+    msgs = [{"role": "system", "content": "s"},
+            {"role": "user", "content": "q1"}, {"role": "tool", "tool_call_id": "a", "content": "GROS1"},
+            {"role": "assistant", "content": "r1"},
+            {"role": "user", "content": "q2"}, {"role": "tool", "tool_call_id": "b", "content": "GROS2"}]
+    trimmed = agent.trim_history(msgs)
+    assert "GROS1" not in trimmed[2]["content"] and trimmed[2]["tool_call_id"] == "a"
+    assert trimmed[5]["content"] == "GROS2"   # resultat de la question en cours intact
+    assert msgs[2]["content"] == "GROS1"      # l'historique d'origine n'est pas modifie
+
+def test_titles_are_truncated():
+    _fake_data()
+    tools._STATE["df"].loc[0, "title"] = "x" * 300
+    assert len(tools.cheapest_products(n=1)["cheapest"][0]["title"]) == 80
 
 def test_run_agent_tool_then_answer():
     _fake_data()
