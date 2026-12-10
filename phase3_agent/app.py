@@ -3,10 +3,10 @@ from __future__ import annotations
 import os
 from dotenv import load_dotenv
 from groq import Groq
+load_dotenv()  # avant agent : MODEL lit GROQ_MODEL a l'import
 import tools
 from agent import run_agent, system_prompt
 
-load_dotenv()
 
 def chat():
     result = tools.load_data()

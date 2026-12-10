@@ -2,9 +2,12 @@
 # Logique commune a app.py (terminal) et streamlit_app.py (web).
 from __future__ import annotations
 import json
+import os
+import re
 import tools
 
-MODEL = "llama-3.3-70b-versatile"
+# Groq retire regulierement des modeles : surchargeable via GROQ_MODEL (.env ou secrets)
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 MAX_TOOL_ROUNDS = 5     # tours d'outils max par question
 MAX_USER_TURNS = 10     # questions gardees dans l'historique envoye au modele
 
@@ -22,7 +25,8 @@ Pour toute question sur les donnees, appelle l'outil approprie au lieu d'invente
 - statistiques de prix → price_stats
 - top / mieux notes / plus chers → top_products
 - resume par categorie → category_summary
-Tu ne fournis jamais de code. Reponses courtes, claires et operationnelles.
+Les prix sont en dollars US ($), jamais en euros.
+Tu ne fournis jamais de code ni de chemin de fichier. Reponses courtes, claires et operationnelles.
 """
 
 _CAT = {"type": "string", "description": "Categorie de produit (optionnel)"}
@@ -76,7 +80,8 @@ def run_agent(client, messages: list[dict]) -> tuple[str, list[str]]:
                 tools=TOOL_SCHEMA, tool_choice="auto", temperature=0)
             msg = resp.choices[0].message
             if not msg.tool_calls:
-                answer = msg.content or ""
+                # les images reelles sont affichees par l'interface : on retire celles que le modele invente
+                answer = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", msg.content or "").strip()
                 messages.append({"role": "assistant", "content": answer})
                 return answer, images
             messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": [
@@ -90,7 +95,9 @@ def run_agent(client, messages: list[dict]) -> tuple[str, list[str]]:
                 except json.JSONDecodeError:
                     result = {"ok": False, "error": "Arguments JSON invalides."}
                 if result.get("ok") and "saved" in result:
-                    images.append(result["saved"])
+                    # l'interface affiche l'image ; le modele ne voit pas le chemin local
+                    images.append(result.pop("saved"))
+                    result["image"] = "affichee automatiquement sous ta reponse"
                 messages.append({"role": "tool", "tool_call_id": tc.id,
                                  "content": json.dumps(result, ensure_ascii=False, default=str)})
         answer = "Je n'ai pas pu conclure apres plusieurs appels d'outils. Reformule ta question."

@@ -59,6 +59,21 @@ def test_run_agent_tool_then_answer():
     assert [m["role"] for m in messages] == ["system", "user", "assistant", "tool", "assistant"]
     assert '"cable"' in messages[3]["content"]
 
+def test_plot_path_goes_to_ui_not_to_model():
+    _fake_data()
+    tc = NS(id="c1", function=NS(name="plot_histogram", arguments='{"category": "laptop"}'))
+    replies = iter([NS(tool_calls=[tc], content=None), NS(tool_calls=None, content="Voici ![h](attachment://x.png)")])
+    client = NS(chat=NS(completions=NS(create=lambda **kw: NS(choices=[NS(message=next(replies))]))))
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "histogramme"}]
+    answer, images = agent.run_agent(client, messages)
+    try:
+        assert answer == "Voici"
+        assert len(images) == 1 and os.path.exists(images[0])
+        assert "agent_hist_" not in messages[3]["content"]
+    finally:
+        for img in images:
+            os.remove(img)
+
 def test_run_agent_api_error_is_caught():
     def boom(**kw):
         raise ConnectionError("reseau")
